@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>Quiz</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=Mulish:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#07080f;--sur:#0f1020;--card:#151628;--brd:#21223a;
+  --acc:#4f8ef7;--acc2:#a855f7;--grn:#34d399;--red:#f87171;
+  --ylw:#fbbf24;--txt:#ececf8;--mut:#5a5b80;--r:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:'Mulish',sans-serif;background:var(--bg);color:var(--txt);min-height:100vh;padding-bottom:80px}
+.scr{display:none}.scr.on{display:block;animation:up .28s ease}
+@keyframes up{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ACCESS DENIED */
+.denied{padding:60px 24px;text-align:center}
+.denied-ic{font-size:64px;margin-bottom:20px}
+.denied h2{font-family:'Unbounded',sans-serif;font-size:20px;margin-bottom:10px;color:var(--red)}
+.denied p{color:var(--mut);font-size:14px;line-height:1.6}
+
+/* CHECKING */
+.checking{padding:80px 24px;text-align:center}
+.ring{width:70px;height:70px;margin:0 auto 24px;position:relative}
+.ring::before,.ring::after{content:'';position:absolute;inset:0;border-radius:50%;border:3px solid transparent}
+.ring::before{border-top-color:var(--acc);animation:spin .85s linear infinite}
+.ring::after{border-bottom-color:var(--acc2);animation:spin 1.4s linear infinite reverse;inset:10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.checking h2{font-family:'Unbounded',sans-serif;font-size:16px;margin-bottom:8px}
+.checking p{color:var(--mut);font-size:13px}
+
+/* UPLOAD */
+.uw{padding:20px 16px}
+.hero{text-align:center;padding:28px 0 20px}
+.hic{width:72px;height:72px;border-radius:22px;margin:0 auto 14px;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));
+  display:flex;align-items:center;justify-content:center;font-size:36px;
+  box-shadow:0 0 40px rgba(79,142,247,.35)}
+.hero h1{font-family:'Unbounded',sans-serif;font-size:20px;letter-spacing:-1px}
+.hero p{color:var(--mut);font-size:13px;margin-top:6px}
+
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.tab{background:var(--card);border:1.5px solid var(--brd);border-radius:12px;
+  padding:13px;text-align:center;cursor:pointer;transition:all .2s}
+.tab.active{border-color:var(--acc);background:rgba(79,142,247,.1)}
+.tab .tic{font-size:22px;margin-bottom:5px}
+.tab h3{font-family:'Unbounded',sans-serif;font-size:12px}
+.tab p{font-size:11px;color:var(--mut);margin-top:2px}
+
+.drop{border:2px dashed var(--brd);border-radius:18px;padding:30px 20px;
+  text-align:center;cursor:pointer;background:var(--sur);transition:all .2s;position:relative}
+.drop.drag,.drop:hover{border-color:var(--acc);background:rgba(79,142,247,.06)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dic{font-size:38px;margin-bottom:8px}
+.drop h3{font-family:'Unbounded',sans-serif;font-size:14px;margin-bottom:4px}
+.drop p{font-size:12px;color:var(--mut)}
+
+.ibox{margin-top:12px;background:rgba(79,142,247,.07);border:1px solid rgba(79,142,247,.2);
+  border-radius:12px;padding:11px 14px;font-size:12px;line-height:1.7;color:#9ab4f8}
+.ibox strong{color:var(--acc)}
+
+.sets{margin-top:13px;display:flex;flex-direction:column;gap:10px}
+.lbl{font-size:11px;color:var(--mut);font-weight:700;letter-spacing:.6px;text-transform:uppercase;display:block;margin-bottom:5px}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+select{width:100%;background:var(--card);border:1px solid var(--brd);border-radius:10px;
+  color:var(--txt);font-family:'Mulish',sans-serif;font-size:14px;padding:12px 14px;
+  outline:none;transition:border-color .2s;-webkit-appearance:none}
+select:focus{border-color:var(--acc)}
+select option{background:#0f1020}
+
+/* PARSE */
+.pw{padding:70px 24px;text-align:center}
+.pw h2{font-family:'Unbounded',sans-serif;font-size:18px;margin-bottom:8px}
+.pw p{color:var(--mut);font-size:13px}
+#pProg{margin-top:12px;font-size:13px;color:var(--acc)}
+
+/* PREVIEW */
+.pvw{padding:16px}
+.s3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:16px}
+.sb{background:var(--card);border:1px solid var(--brd);border-radius:12px;padding:13px 8px;text-align:center}
+.sb .v{font-family:'Unbounded',sans-serif;font-size:20px;color:var(--acc)}
+.sb .l{font-size:11px;color:var(--mut);margin-top:3px}
+.pl{background:var(--sur);border:1px solid var(--brd);border-radius:14px;max-height:250px;overflow-y:auto;margin-bottom:4px}
+.pi{padding:11px 14px;border-bottom:1px solid var(--brd);font-size:13px;line-height:1.5}
+.pi:last-child{border-bottom:none}
+.pil{color:var(--mut);font-size:10px;margin-bottom:3px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.pians{color:var(--grn);font-size:12px;margin-top:3px}
+.wbox{margin-top:10px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.2);
+  border-radius:12px;padding:11px 14px;font-size:13px;color:var(--ylw);line-height:1.5}
+
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  padding:15px;border:none;border-radius:14px;font-family:'Unbounded',sans-serif;
+  font-size:13px;font-weight:700;cursor:pointer;transition:all .18s;margin-top:10px}
+.btn:active{transform:scale(.97)}
+.bm{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;box-shadow:0 6px 24px rgba(79,142,247,.3)}
+.bo{background:var(--card);border:1px solid var(--brd);color:var(--txt)}
+
+/* QUIZ */
+.qh{padding:14px 16px 0;display:flex;align-items:center;gap:12px}
+.pb{flex:1;height:5px;background:var(--brd);border-radius:3px;overflow:hidden}
+.pf{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:3px;transition:width .4s}
+.qc{font-family:'Unbounded',sans-serif;font-size:11px;color:var(--mut);white-space:nowrap}
+.qb{padding:14px 16px}
+.qcard{background:var(--card);border:1px solid var(--brd);border-radius:var(--r);padding:18px;margin-bottom:14px}
+.ql{font-size:10px;color:var(--acc);font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:8px}
+.qt{font-family:'Unbounded',sans-serif;font-size:15px;line-height:1.5;letter-spacing:-.3px}
+.opts{display:flex;flex-direction:column;gap:9px}
+.opt{background:var(--card);border:1.5px solid var(--brd);border-radius:12px;
+  padding:13px 14px;display:flex;align-items:center;gap:12px;font-size:13px;
+  cursor:pointer;transition:all .15s;text-align:left;color:var(--txt);font-family:'Mulish',sans-serif;line-height:1.4}
+.opt:active{transform:scale(.99)}
+.opt:not(.lk):hover{border-color:var(--acc);background:rgba(79,142,247,.07)}
+.opt.ok{border-color:var(--grn)!important;background:rgba(52,211,153,.1);color:var(--grn)}
+.opt.no{border-color:var(--red)!important;background:rgba(248,113,113,.1);color:var(--red)}
+.opt.lk{cursor:default}
+.ob{min-width:28px;height:28px;border-radius:8px;background:var(--brd);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Unbounded',sans-serif;font-size:11px;flex-shrink:0}
+.opt.ok .ob{background:rgba(52,211,153,.2);color:var(--grn)}
+.opt.no .ob{background:rgba(248,113,113,.2);color:var(--red)}
+.expl{background:rgba(79,142,247,.07);border:1px solid rgba(79,142,247,.2);
+  border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.6;color:#9ab4f8;margin-top:12px;display:none}
+.expl.show{display:block;animation:up .25s ease}
+
+/* RESULT */
+.rw{padding:16px}
+.rh{text-align:center;padding:24px 0 16px}
+.sr{width:120px;height:120px;border-radius:50%;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;margin:0 auto 14px;border:4px solid}
+.sr .big{font-family:'Unbounded',sans-serif;font-size:36px;font-weight:900;line-height:1}
+.sr .sm{font-size:12px;opacity:.55;margin-top:4px}
+.gt{font-family:'Unbounded',sans-serif;font-size:18px;margin-bottom:5px}
+.gm{color:var(--mut);font-size:13px;margin-bottom:18px}
+.rs3{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:18px}
+.rsb{background:var(--card);border:1px solid var(--brd);border-radius:12px;padding:12px 8px;text-align:center}
+.rsb .v{font-family:'Unbounded',sans-serif;font-size:18px}
+.rsb .l{font-size:10px;color:var(--mut);margin-top:3px}
+.sttl{font-family:'Unbounded',sans-serif;font-size:14px;margin:18px 0 10px}
+.ri{background:var(--card);border:1px solid var(--brd);border-radius:12px;padding:13px;margin-bottom:9px}
+.rih{display:flex;gap:10px;align-items:flex-start;margin-bottom:7px}
+.rbg{width:26px;height:26px;min-width:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;margin-top:1px}
+.rbg.ok{background:rgba(52,211,153,.15);color:var(--grn)}
+.rbg.fail{background:rgba(248,113,113,.15);color:var(--red)}
+.riq{font-size:13px;line-height:1.4}
+.ria{font-size:12px;color:var(--mut);line-height:1.8;margin-top:3px}
+.ria .ca{color:var(--grn)}.ria .wa{color:var(--red)}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--brd);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- CHECKING -->
+<div id="sCheck" class="scr on">
+<div class="checking">
+  <div class="ring"></div>
+  <h2>Texnik xizmat ko'rsatilmoqda</h2>
+  <p>Veb-ilova yangilanish jarayonida. Tez orada xizmat to'liq tiklanadi.</p>
+</div>
+</div>
+
+<!-- ACCESS DENIED -->
+<div id="sDenied" class="scr">
+<div class="denied">
+  <div class="denied-ic">🔧</div>
+  <h2>Texnik xizmat ko'rsatilmoqda</h2>
+  <p>Veb-ilova yangilanish jarayonida.<br><br>Tez orada xizmat to'liq tiklanadi.</p>
+</div>
+</div>
+
+<!-- UPLOAD -->
+<div id="s0" class="scr">
+<div class="uw">
+  <div class="hero">
+    <div class="hic">🧠</div>
+    <h1>Quiz</h1>
+    <p>XLSX yoki PDF yuklang — quiz tayyor!</p>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tabXlsx" onclick="setMode('xlsx')">
+      <div class="tic">📊</div><h3>Excel</h3><p>.xlsx / .xls</p>
+    </div>
+    <div class="tab" id="tabPdf" onclick="setMode('pdf')">
+      <div class="tic">📄</div><h3>PDF</h3><p>.pdf</p>
+    </div>
+  </div>
+
+  <div class="drop" id="dz">
+    <input type="file" id="fi" accept=".xlsx,.xls" onchange="handleFile(this.files[0])"/>
+    <div class="dic">📂</div>
+    <h3>Faylni tanlang</h3>
+    <p id="dropHint">.xlsx yoki .xls formatida</p>
+  </div>
+
+  <div class="ibox" id="fmtInfo">
+    <strong>Excel format:</strong><br>
+    A → Savol &nbsp;|&nbsp; B → ✅ To'g'ri javob<br>
+    C, D, E → ❌ Noto'g'ri javoblar
+  </div>
+
+  <div class="sets">
+    <div>
+      <label class="lbl">Qayerdan boshlash</label>
+      <select id="qStart">
+        <option value="0" selected>Boshidan (1-savol)</option>
+        <option value="100">100+ dan (101-savol)</option>
+        <option value="200">200+ dan (201-savol)</option>
+        <option value="300">300+ dan (301-savol)</option>
+        <option value="400">400+ dan (401-savol)</option>
+      </select>
+    </div>
+    <div class="r2">
+      <div>
+        <label class="lbl">Nechta savol</label>
+        <select id="qCount">
+          <option value="10">10 ta</option>
+          <option value="20" selected>20 ta</option>
+          <option value="30">30 ta</option>
+          <option value="50">50 ta</option>
+          <option value="0">Hammasi</option>
+        </select>
+      </div>
+      <div>
+        <label class="lbl">Tartib</label>
+        <select id="qOrder">
+          <option value="shuffle" selected>Aralashtir</option>
+          <option value="first">Boshidan</option>
+          <option value="last">Oxiridan</option>
+        </select>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- PARSE -->
+<div id="s1" class="scr">
+<div class="pw">
+  <div class="ring"></div>
+  <h2 id="parseTitle">Fayl o'qilmoqda…</h2>
+  <p>Savollar tayyorlanmoqda</p>
+  <div id="pProg"></div>
+</div>
+</div>
+
+<!-- PREVIEW -->
+<div id="s2" class="scr">
+<div class="pvw">
+  <div class="s3">
+    <div class="sb"><div class="v" id="stTotal">0</div><div class="l">Jami savol</div></div>
+    <div class="sb"><div class="v" id="stUsed">0</div><div class="l">Ishlatiladi</div></div>
+    <div class="sb"><div class="v" id="stOpts">4</div><div class="l">Variant</div></div>
+  </div>
+  <div class="pl" id="pvList"></div>
+  <div id="pvWarn" class="wbox" style="display:none"></div>
+  <button class="btn bm" onclick="startQuiz()">▶ Quizni boshlash</button>
+  <button class="btn bo" onclick="show('s0')">← Boshqa fayl</button>
+</div>
+</div>
+
+<!-- QUIZ -->
+<div id="s3" class="scr">
+  <div class="qh">
+    <div class="pb"><div class="pf" id="pf"></div></div>
+    <div class="qc" id="qc">1/20</div>
+  </div>
+  <div class="qb" id="qb"></div>
+</div>
+
+<!-- RESULT -->
+<div id="s4" class="scr">
+<div class="rw" id="rw"></div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ══ SOZLAMALAR ══
+const BOT_TOKEN = '8890112444:AAFKm-75DZHazYM9E2yIjyjwV6n17DBGKXQ'; // <- o'zgartiring!
+const CHANNEL_ID = '-1003587779296';
+// ════════════════
+
+const tg = window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
+
+// ── A'zolikni tekshirish ──
+async function checkMembership(){
+  if(!tg || !tg.initDataUnsafe?.user){
+    show('sDenied');
+    return;
+  }
+  const userId = tg.initDataUnsafe.user.id;
+  const ALLOWED = [8074926627];
+  if(ALLOWED.includes(userId)){
+    show('s0');
+  } else {
+    show('sDenied');
+  }
+}
+
+// Sahifa yuklanganda tekshir
+checkMembership();
+
+let mode='xlsx', allQ=[], quizQ=[];
+let cur=0,score=0,userAns=[],answered=false;
+const LETS=['A','B','C','D','E'];
+
+function show(id){
+  document.querySelectorAll('.scr').forEach(s=>s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  window.scrollTo(0,0);
+}
+
+function setMode(m){
+  mode=m;
+  document.getElementById('tabXlsx').classList.toggle('active',m==='xlsx');
+  document.getElementById('tabPdf').classList.toggle('active',m==='pdf');
+  const fi=document.getElementById('fi');
+  if(m==='xlsx'){
+    fi.accept='.xlsx,.xls';
+    document.getElementById('dropHint').textContent='.xlsx yoki .xls formatida';
+    document.getElementById('fmtInfo').innerHTML='<strong>Excel format:</strong><br>A → Savol | B → ✅ To\'g\'ri javob<br>C, D, E → ❌ Noto\'g\'ri javoblar';
+  } else {
+    fi.accept='.pdf';
+    document.getElementById('dropHint').textContent='.pdf formatida';
+    document.getElementById('fmtInfo').innerHTML='<strong>PDF format:</strong><br>1. Savol<br>A) To\'g\'ri javob &nbsp; B) ... C) ... D) ...<br><strong>To\'g\'ri javob har doim A da bo\'lsin</strong>';
+  }
+  fi.value='';
+}
+
+const dz=document.getElementById('dz');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');handleFile(e.dataTransfer.files[0])});
+
+function handleFile(file){
+  if(!file) return;
+  show('s1');
+  if(mode==='xlsx'||file.name.match(/\.xlsx?$/i)){
+    document.getElementById('parseTitle').textContent='Excel o\'qilmoqda…';
+    readXlsx(file);
+  } else {
+    document.getElementById('parseTitle').textContent='PDF o\'qilmoqda…';
+    readPdf(file);
+  }
+}
+
+function readXlsx(file){
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      allQ=[];
+      for(let i=0;i<rows.length;i++){
+        const r=rows[i];
+        const q=String(r[0]||'').trim();
+        const correct=String(r[1]||'').trim();
+        const w1=String(r[2]||'').trim();
+        const w2=String(r[3]||'').trim();
+        const w3=String(r[4]||'').trim();
+        if(!q||!correct) continue;
+        if(i===0&&(correct.toLowerCase().includes('javob')||correct.toLowerCase().includes('togri'))) continue;
+        const wrongs=[w1,w2,w3].filter(x=>x.length>0);
+        if(wrongs.length===0) continue;
+        allQ.push({q,correct,wrongs});
+      }
+      showPreview();
+    }catch(err){show('s0');alert('Xatolik: '+err.message);}
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+async function readPdf(file){
+  try{
+    const buf=await file.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+    let text='';
+    const total=pdf.numPages;
+    for(let i=1;i<=total;i++){
+      const page=await pdf.getPage(i);
+      const content=await page.getTextContent();
+      text+=content.items.map(it=>it.str).join(' ')+'\n';
+      document.getElementById('pProg').textContent=`Sahifa: ${i}/${total}`;
+    }
+    allQ=parsePdf(text);
+    showPreview();
+  }catch(err){show('s0');alert('PDF xatolik: '+err.message);}
+}
+
+function parsePdf(text){
+  text=text.replace(/\r/g,'').replace(/  +/g,' ');
+  return text.split(/(?:^|\n)(?=\s*\d+[.)–\-]\s)/g)
+    .filter(p=>p.trim().length>10).map(parseOneQ).filter(Boolean);
+}
+
+function parseOneQ(chunk){
+  chunk=chunk.trim();
+  const nm=chunk.match(/^(\d+)[.)–\-]\s*/);
+  if(!nm) return null;
+  chunk=chunk.slice(nm[0].length);
+  const optRx=/(?:^|\n)\s*([AaBbCcDd])[.)–\-]\s*/g;
+  const pos=[];let m;
+  while((m=optRx.exec(chunk))!==null) pos.push({idx:m.index,letter:m[1].toUpperCase(),len:m[0].length});
+  if(pos.length<2) return null;
+  const qText=chunk.slice(0,pos[0].idx).trim();
+  if(!qText||qText.length<3) return null;
+  const opts=[];
+  for(let i=0;i<pos.length;i++){
+    const start=pos[i].idx+pos[i].len;
+    const end=i+1<pos.length?pos[i+1].idx:chunk.length;
+    opts.push({letter:pos[i].letter,text:chunk.slice(start,end).trim().replace(/\n/g,' ').replace(/  +/g,' ')});
+  }
+  opts.sort((a,b)=>a.letter.localeCompare(b.letter));
+  if(opts.length<2) return null;
+  return{q:qText,correct:opts[0].text,wrongs:opts.slice(1).map(o=>o.text)};
+}
+
+function showPreview(){
+  const total=allQ.length;
+  if(total===0){show('s0');alert('Savollar topilmadi. Fayl formatini tekshiring.');return;}
+  const cnt=parseInt(document.getElementById('qCount').value)||total;
+  const used=cnt===0?total:Math.min(cnt,total);
+  const avgOpts=Math.round(allQ.slice(0,Math.min(20,total)).reduce((s,q)=>s+q.wrongs.length+1,0)/Math.min(20,total));
+  document.getElementById('stTotal').textContent=total;
+  document.getElementById('stUsed').textContent=used;
+  document.getElementById('stOpts').textContent=avgOpts;
+  document.getElementById('pvList').innerHTML=allQ.slice(0,5).map((q,i)=>`
+    <div class="pi">
+      <div class="pil">Savol ${i+1}</div>
+      <div>${q.q.slice(0,100)}${q.q.length>100?'…':''}</div>
+      <div class="pians">✅ ${q.correct.slice(0,60)}${q.correct.length>60?'…':''}</div>
+    </div>`).join('')+(total>5?`<div class="pi" style="text-align:center;color:var(--mut);font-size:12px">… yana ${total-5} ta savol</div>`:'');
+  const w=document.getElementById('pvWarn');
+  if(total<5){w.style.display='block';w.textContent=`⚠️ Faqat ${total} ta savol topildi.`}
+  else w.style.display='none';
+  show('s2');
+}
+
+function shuffle(arr){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a;}
+
+function startQuiz(){
+  const cnt=parseInt(document.getElementById('qCount').value);
+  const order=document.getElementById('qOrder').value;
+  const start=parseInt(document.getElementById('qStart').value);
+  let pool=[...allQ];
+  // Avval kerakli qismni kesib olamiz (start dan keyin)
+  if(start>0) pool=pool.slice(start);
+  if(order==='shuffle') pool=shuffle(pool);
+  else if(order==='last') pool.reverse();
+  const use=cnt===0?pool.length:Math.min(cnt,pool.length);
+  quizQ=pool.slice(0,use).map(item=>{
+    const opts=shuffle([{text:item.correct,isCorrect:true},...item.wrongs.map(w=>({text:w,isCorrect:false}))]);
+    return{q:item.q,options:opts.map(o=>o.text),correctIdx:opts.findIndex(o=>o.isCorrect)};
+  });
+  cur=0;score=0;userAns=[];answered=false;
+  renderQ();show('s3');
+}
+
+function renderQ(){
+  answered=false;
+  const q=quizQ[cur],tot=quizQ.length;
+  document.getElementById('pf').style.width=(cur/tot*100)+'%';
+  document.getElementById('qc').textContent=`${cur+1}/${tot}`;
+  document.getElementById('qb').innerHTML=`
+    <div class="qcard"><div class="ql">Savol ${cur+1}</div><div class="qt">${q.q}</div></div>
+    <div class="opts">${q.options.map((opt,i)=>`
+      <button class="opt" onclick="pick(${i})"><span class="ob">${LETS[i]}</span><span>${opt}</span></button>`).join('')}
+    </div>
+    <div class="expl" id="expl">✅ To'g'ri: <strong>${q.options[q.correctIdx]}</strong></div>
+    <button class="btn bm" id="nb" style="display:none" onclick="next()">${cur===tot-1?"🏁 Natijani ko'rish":"Keyingi →"}</button>`;
+}
+
+function pick(idx){
+  if(answered) return;
+  answered=true;
+  const q=quizQ[cur],ok=idx===q.correctIdx;
+  if(ok) score++;
+  userAns.push({sel:idx,correct:q.correctIdx,ok});
+  document.querySelectorAll('.opt').forEach((b,i)=>{
+    b.classList.add('lk');
+    if(i===q.correctIdx) b.classList.add('ok');
+    else if(i===idx&&!ok) b.classList.add('no');
+  });
+  document.getElementById('expl').classList.add('show');
+  document.getElementById('nb').style.display='flex';
+  if(tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred(ok?'success':'error');
+}
+
+function next(){
+  cur++;
+  if(cur>=quizQ.length) renderResult();
+  else{renderQ();window.scrollTo(0,0);}
+}
+
+function renderResult(){
+  const tot=quizQ.length,pct=Math.round(score/tot*100),wrong=tot-score;
+  let grade,emoji,msg,color;
+  if(pct>=90){grade="A'lo";emoji="🏆";msg="Zo'r! Mukammal bilasiz.";color="var(--grn)"}
+  else if(pct>=70){grade="Yaxshi";emoji="⭐";msg="Yaxshi! Biroz mashq qiling.";color="#60a5fa"}
+  else if(pct>=50){grade="O'rta";emoji="📚";msg="Mavzuni qaytadan o'rganing.";color="var(--ylw)"}
+  else{grade="Past";emoji="💪";msg="Tushkunlikka tushmang!";color="var(--red)"}
+  const wrongItems=quizQ.map((q,i)=>({q,ua:userAns[i]})).filter(x=>x.ua&&!x.ua.ok);
+  document.getElementById('rw').innerHTML=`
+    <div class="rh">
+      <div class="sr" style="border-color:${color};color:${color}">
+        <div class="big">${score}</div><div class="sm">/ ${tot}</div></div>
+      <div class="gt">${emoji} ${grade}</div><div class="gm">${msg}</div>
+      <div class="rs3">
+        <div class="rsb"><div class="v" style="color:var(--grn)">${score}</div><div class="l">To'g'ri</div></div>
+        <div class="rsb"><div class="v" style="color:var(--red)">${wrong}</div><div class="l">Xato</div></div>
+        <div class="rsb"><div class="v" style="color:${color}">${pct}%</div><div class="l">Ball</div></div>
+      </div>
+    </div>
+    <div class="sttl">📋 Xato javoblar</div>
+    ${wrongItems.length===0
+      ?'<div style="text-align:center;color:var(--grn);padding:24px">🎉 Barcha savollar to\'g\'ri!</div>'
+      :wrongItems.map(({q,ua})=>`
+        <div class="ri"><div class="rih"><div class="rbg fail">✗</div><div class="riq">${q.q.slice(0,120)}${q.q.length>120?'…':''}</div></div>
+        <div class="ria"><div class="wa">Sizniki: ${q.options[ua.sel]}</div><div class="ca">To'g'ri: ${q.options[ua.correct]}</div></div></div>`).join('')}
+    <button class="btn bm" onclick="startQuiz()">🔄 Qayta urinish</button>
+    <button class="btn bo" onclick="show('s0')">📂 Boshqa fayl</button>`;
+  show('s4');
+}
+</script>
+</body>
+</html>
